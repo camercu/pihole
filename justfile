@@ -1,5 +1,8 @@
 # Task runner. Run inside the nix env (direnv, or `nix-shell --run 'just <recipe>'`).
 
+# Pass recipe arguments through as "$@", so quoted values like -e 'a=1 b=2' stay whole.
+set positional-arguments
+
 # List available recipes.
 default:
     @just --list
@@ -32,7 +35,7 @@ test-full:
 # service account token is set up (README "Unattended runs").
 [doc("Apply this repo's configuration to the Pi")]
 deploy *args:
-    cd ansible && ../scripts/with-deploy-key.sh ansible-playbook site.yml {{args}}
+    cd ansible && ../scripts/with-deploy-key.sh ansible-playbook site.yml "$@"
 
 # Additions and deletions both, so the UI can be where you work. Writes into
 # ansible/roles/pihole/files/; review with `git diff` before committing. Never
