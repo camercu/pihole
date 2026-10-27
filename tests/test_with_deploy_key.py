@@ -96,3 +96,48 @@ def test_without_a_token_the_command_keeps_the_callers_agent(tmp_path):
                             env=env, capture_output=True, text=True)
     # THEN it runs as-is, with the caller's agent
     assert result.stdout.strip() == "/caller/agent.sock"
+
+
+def test_ssh_offers_the_agent_key_even_if_the_config_hides_unlisted_keys(tmp_path):
+    # GIVEN a keychain token, and an ~/.ssh/config that may set IdentitiesOnly
+    env, _ = wrapper_env(tmp_path)
+    # WHEN a command reads the ssh flags Ansible will pass
+    result = subprocess.run(
+        [SCRIPT, "sh", "-c", 'echo "$ANSIBLE_SSH_COMMON_ARGS"'],
+        env=env, capture_output=True, text=True,
+    )
+    # THEN they let ssh offer the agent's key, which no IdentityFile lists
+    assert "-o IdentitiesOnly=no" in result.stdout, result.stdout
+
+
+def test_token_is_found_when_user_is_unset(tmp_path):
+    # GIVEN a keychain holding the token under the login name only
+    env, fingerprint = wrapper_env(tmp_path)
+    account = subprocess.run(["id", "-un"], capture_output=True, text=True,
+                             check=True).stdout.strip()
+    (tmp_path / "bin" / "security").write_text(
+        f'#!/bin/sh\n[ "$3" = "{account}" ] && echo ops_token || exit 44\n')
+    env.pop("USER", None)
+    # WHEN a command runs under the wrapper without USER, as launchd may start it
+    result = subprocess.run([SCRIPT, "ssh-add", "-l"], env=env, capture_output=True, text=True)
+    # THEN the token is found and the agent holds the deploy key
+    assert [line.split()[1] for line in result.stdout.splitlines()] == [fingerprint]
+
+
+def test_vault_passphrase_file_is_set_when_the_caller_has_none(tmp_path):
+    # GIVEN the wrapper in a checkout with ansible/.vault-pass, and no
+    # ANSIBLE_VAULT_PASSWORD_FILE, as under plain nix-shell without direnv
+    env, _ = wrapper_env(tmp_path)
+    del env["ANSIBLE_VAULT_PASSWORD_FILE"]
+    checkout = tmp_path / "checkout"
+    (checkout / "scripts").mkdir(parents=True)
+    (checkout / "ansible").mkdir()
+    (checkout / "ansible" / ".vault-pass").write_text("x\n")
+    script = checkout / "scripts" / SCRIPT.name
+    script.write_text(SCRIPT.read_text())
+    script.chmod(0o755)
+    # WHEN a command runs under it
+    result = subprocess.run([script, "sh", "-c", 'echo "$ANSIBLE_VAULT_PASSWORD_FILE"'],
+                            env=env, capture_output=True, text=True)
+    # THEN the command gets that file
+    assert result.stdout.strip() == str(checkout.resolve() / "ansible" / ".vault-pass")
