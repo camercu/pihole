@@ -129,7 +129,7 @@ if [ ! -f "$LOCAL" ]; then
 fi
 
 # 4. Provision.
-PLAY_ARGS=()
+PLAY_ARGS=(site.yml)
 if ! grep -q '^ansible_ssh_private_key_file:' "$LOCAL"; then
   # Password login: prompt for the SSH password (-k). With uv there's no
   # sshpass, so use the pure-Python paramiko connection instead.
@@ -139,6 +139,11 @@ if ! grep -q '^ansible_ssh_private_key_file:' "$LOCAL"; then
     PLAY_ARGS+=(-c paramiko)
   fi
 fi
+if [ -t 0 ] && read -rp 'Does your Pi require a sudo password? [y/N]: ' sudo_password_required; then
+  case "$sudo_password_required" in
+    [yY]|[yY][eE][sS]) PLAY_ARGS+=(--ask-become-pass) ;;
+  esac
+fi
 echo "== Provisioning (this can take a while on a Pi) =="
 export ANSIBLE_HOST_KEY_CHECKING=False
-arun_ansible_dir ansible-playbook site.yml "${PLAY_ARGS[@]}"
+arun_ansible_dir ansible-playbook "${PLAY_ARGS[@]}"
