@@ -3,3 +3,13 @@
   ansible.builtin.systemd_service:
     name: unbound
     state: restarted
+
+# Pi-hole caches unbound's answers for their TTL (an hour for local records),
+# so a changed record would keep its old address that long. Runs after the
+# restart; skipped on a fresh box, where the pihole role has not installed it yet.
+- name: Flush Pi-hole's DNS cache
+  ansible.builtin.command:
+    cmd: /usr/local/bin/pihole reloaddns
+    removes: /usr/local/bin/pihole
+  changed_when: true
+  listen: Restart unbound

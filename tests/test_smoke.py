@@ -181,3 +181,37 @@ def test_resolve_password_empty_file_path_is_ignored():
 
 def test_resolve_password_empty_when_unset():
     assert s.resolve_password({}) == ""
+
+
+def test_local_records_expect_each_host_name_and_each_zone():
+    # GIVEN a host with two names and a redirect zone
+    hosts = [{"ip": "192.168.0.1", "names": ["router.example.com", "gw.example.com"]}]
+    zones = [{"name": "lab.example.com", "ip": "192.168.0.5"}]
+    # WHEN the expected answers are listed THEN each name, the zone apex, and a
+    # name under the zone each expect their one address
+    assert s.local_records(hosts, zones) == {
+        "router.example.com": "192.168.0.1", "gw.example.com": "192.168.0.1",
+        "lab.example.com": "192.168.0.5", "smoke-probe.lab.example.com": "192.168.0.5"}
+
+
+def test_local_record_matches_only_its_one_address():
+    assert s.classify_local(["192.168.0.5"], "192.168.0.5")
+    assert not s.classify_local(["192.168.0.122"], "192.168.0.5")
+    assert not s.classify_local(["192.168.0.5", "10.0.0.1"], "192.168.0.5")
+    assert not s.classify_local(None, "192.168.0.5")
+
+
+def test_main_fails_when_pihole_answers_a_stale_local_address(monkeypatch, capsys):
+    # GIVEN Pi-hole still answers a moved host's old address from its cache
+    monkeypatch.setattr(s, "PW", "")
+    monkeypatch.setattr(s, "_api", lambda *a, **k: (200, {}))
+    monkeypatch.setenv("SMOKE_LAN_HOSTS",
+                       '[{"ip": "192.168.0.5", "names": ["nas.example.com"]}]')
+    monkeypatch.setenv("SMOKE_LAN_ZONES", "[]")
+    monkeypatch.setattr(s, "dns_query", lambda host, port, name, **k:
+                        ["192.168.0.122"] if name == "nas.example.com" else None)
+    # WHEN the smoke checks run THEN that name fails, naming both addresses
+    with pytest.raises(SystemExit):
+        s.main()
+    out = capsys.readouterr().out
+    assert "[FAIL] nas.example.com answers 192.168.0.5 (got ['192.168.0.122'])" in out

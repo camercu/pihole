@@ -53,6 +53,8 @@
     SMOKE_RESOLVE_DOMAIN: "{{ verify_resolve_domain }}"
     SMOKE_BLOCKED_DOMAIN: "{{ verify_blocked_domain }}"
     SMOKE_UNBOUND_PORT: "{{ verify_unbound_port }}"
+    SMOKE_LAN_HOSTS: "{{ lan_hosts | to_json }}"
+    SMOKE_LAN_ZONES: "{{ lan_zones | to_json }}"
   register: verify_smoke
   changed_when: false
   failed_when: false

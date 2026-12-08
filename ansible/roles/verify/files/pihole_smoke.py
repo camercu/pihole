@@ -17,6 +17,8 @@ Environment:
   SMOKE_RESOLVE_DOMAIN domain that must resolve      (default example.com)
   SMOKE_BLOCKED_DOMAIN domain that must be blocked   (default doubleclick.net)
   SMOKE_UNBOUND_PORT   if set, also require unbound to answer on this port
+  SMOKE_LAN_HOSTS      JSON lan_hosts; each name must answer its one address
+  SMOKE_LAN_ZONES      JSON lan_zones; the apex and a name under it must too
 """
 import json
 import os
@@ -97,6 +99,23 @@ def classify_blocked(addrs):
     A None (timeout/socket error) is NOT a block: a dead resolver must never
     read as "blocking works"."""
     return addrs is not None and is_blocked(addrs)
+
+
+def local_records(lan_hosts, lan_zones):
+    """Each local name and the one address Pi-hole must answer for it. A zone
+    contributes its apex and a made-up name under it, which the redirect zone
+    must answer the same."""
+    records = {name: host["ip"] for host in lan_hosts for name in host["names"]}
+    for zone in lan_zones:
+        records[zone["name"]] = zone["ip"]
+        records["smoke-probe." + zone["name"]] = zone["ip"]
+    return records
+
+
+def classify_local(addrs, ip):
+    """A local name is right only when Pi-hole answers exactly its address: a
+    stale cache after a host moves answers the old one for up to an hour."""
+    return addrs == [ip]
 
 
 def resolve_password(env):
@@ -223,6 +242,12 @@ def main():
         via_unbound = dns_query(dns_host, unbound_port, resolve_domain)
         checks.append((classify_resolve(via_unbound),
                        f"unbound answers on :{unbound_port} ({via_unbound or 'no answer'})"))
+
+    records = local_records(json.loads(os.environ.get("SMOKE_LAN_HOSTS") or "[]"),
+                            json.loads(os.environ.get("SMOKE_LAN_ZONES") or "[]"))
+    for name, ip in records.items():
+        got = dns_query(dns_host, dns_port, name)
+        checks.append((classify_local(got, ip), f"{name} answers {ip} (got {got})"))
 
     for ok, label in checks:
         print(f"  [{'PASS' if ok else 'FAIL'}] {label}")
