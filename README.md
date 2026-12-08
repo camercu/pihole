@@ -59,6 +59,7 @@ ansible/
     maintenance/            # gravity/root-hints/pihole refresh, reboot, unattended-upgrades
     backup/                 # weekly Teleporter export -> restic on the NAS (opt-in)
     hardening/              # firewall, drop unused services, force HTTPS admin, no root SSH
+    tailscale/              # optional: join a tailnet, answer DNS there
     verify/                 # smoke checks: DNS resolves + blocks, unbound, admin UI
 tests/                      # pytest: fast unit tests + opt-in real-container integration
   integration/              # end-to-end tests against a real Pi-hole in docker/podman
@@ -397,6 +398,33 @@ hardening (see **Security**). The
 probe domains are overridable (`roles/verify/defaults/main.yml`). The same
 checks (`roles/verify/files/pihole_smoke.py`) are exercised against a real
 container in CI, so the logic is trusted.
+
+## Tailscale
+
+Optional. With `tailscale_enabled: true` in `local.yml`, the `tailscale` role
+installs Tailscale from its apt repository, joins the box to a tailnet, and
+answers DNS there, so devices away from home still use Pi-hole. Set
+`tailscale_login_server` to use Headscale instead of Tailscale's own service.
+
+The first join needs a one-time auth key. Pass it for that run only:
+
+```sh
+printf 'tailscale_auth_key: %s\n' '<key>' > /tmp/ts-key.yml
+just deploy --tags tailscale -e @/tmp/ts-key.yml
+rm /tmp/ts-key.yml
+```
+
+A box already on its tailnet needs no key and keeps its Tailscale settings.
+To answer DNS from the tailnet, the role allows port 53 in on `tailscale0` and
+sets FTL's listening mode to `ALL`. `LOCAL` refuses tailnet peers, which are
+never on a directly attached subnet. ufw stays the gate: it still admits only
+the LAN and the tailnet. The tailnet's own access rules decide which devices
+may query. Point the tailnet's DNS (the admin console, or Headscale's
+`dns.nameservers`) at the box's tailnet address.
+
+`verify.yml` then also checks the box is on its tailnet, expects tailscaled's
+port (`tailscale_port`), and repeats the DNS smoke checks at the tailnet
+address.
 
 ## Alerting
 

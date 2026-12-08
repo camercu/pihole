@@ -1,0 +1,112 @@
+---
+# Optional: joins the box to a tailnet (Tailscale's own, or Headscale through
+# tailscale_login_server) and, with tailscale_serve_dns, answers DNS there.
+# site.yml runs it only when local.yml sets tailscale_enabled.
+- name: Install deb822_repository's dependency
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+
+# Tailscale's install script writes this one-line source; the deb822 source
+# below replaces it, so apt doesn't warn about a source configured twice.
+- name: Remove the install script's apt source
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/tailscale.list
+    state: absent
+
+- name: Add Tailscale's apt repository
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    types: [deb]
+    uris: "{{ tailscale_apt_url }}"
+    suites: ["{{ ansible_distribution_release }}"]
+    components: [main]
+    signed_by: "{{ tailscale_apt_url }}/{{ ansible_distribution_release }}.noarmor.gpg"
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+
+# Debian's patterns skip third-party sources, so name this one.
+- name: Patch Tailscale unattended
+  ansible.builtin.copy:
+    content: |
+      // Managed by Ansible (tailscale role).
+      Unattended-Upgrade::Origins-Pattern {
+              "origin=Tailscale";
+      };
+    dest: /etc/apt/apt.conf.d/53tailscale-origins
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run tailscaled
+  ansible.builtin.systemd_service:
+    name: tailscaled.service
+    enabled: true
+    state: started
+
+- name: Read the tailnet state
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Only the first join needs a key; a box already on its tailnet keeps its
+# settings. DNS from the tailnet stays off: FTL forwards to Unbound, and the
+# box resolving through itself over the tailnet gains nothing.
+- name: Join the tailnet
+  when: >-
+    (tailscale_status.stdout | default('{}', true) | from_json).BackendState
+    | default('') != 'Running'
+  block:
+    - name: Require a key for the first join
+      ansible.builtin.assert:
+        that: tailscale_auth_key | length > 0
+        fail_msg: >-
+          The box is not on its tailnet yet. Set tailscale_auth_key (a one-time
+          key from the tailnet's admin) for this run, for example with
+          -e @keyfile.yml.
+        quiet: true
+
+    - name: Log in to the tailnet
+      ansible.builtin.command:
+        argv: "{{ [
+          'tailscale', 'up', '--timeout=60s', '--auth-key=' ~ tailscale_auth_key,
+          '--accept-dns=false', '--accept-routes=false',
+          '--hostname=' ~ pihole_hostname]
+          + (['--login-server=' ~ tailscale_login_server] if tailscale_login_server else [])
+          + (['--advertise-tags=' ~ (tailscale_tags | join(','))] if tailscale_tags else []) }}"
+      changed_when: true
+      no_log: true # the auth key
+
+- name: Allow DNS from the tailnet
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: tailscale0
+    port: "53"
+    proto: "{{ item }}"
+    comment: DNS (tailnet)
+  loop: [tcp, udp]
+  when: tailscale_serve_dns
+
+# LOCAL answers only hosts on a directly attached subnet, and tailnet peers
+# never are. ALL answers every source; ufw then decides who reaches port 53.
+- name: Read FTL's listening mode
+  ansible.builtin.command:
+    cmd: pihole-FTL --config dns.listeningMode
+  register: tailscale_listening_mode
+  changed_when: false
+  when: tailscale_serve_dns
+
+- name: Let FTL answer the tailnet, behind ufw
+  ansible.builtin.command:
+    cmd: pihole-FTL --config dns.listeningMode ALL
+  when: tailscale_serve_dns and 'ALL' not in tailscale_listening_mode.stdout
+  changed_when: true
+  notify: Restart pihole-FTL

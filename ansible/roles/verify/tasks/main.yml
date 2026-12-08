@@ -169,8 +169,9 @@
                '\1/\2/\3')
          | unique | list }}
     unexpected: >-
-      {{ sockets | reject('in', verify_listeners + verify_listeners_extra)
+      {{ sockets | reject('in', verify_listeners + verify_listeners_extra + tailscale_listeners)
          | reject('regex', verify_listeners_ignored | join('|')) | list }}
+    tailscale_listeners: "{{ ['udp/' ~ tailscale_port ~ '/tailscaled'] if tailscale_enabled else [] }}"
 
 - name: Find desktop packages
   ansible.builtin.command:
@@ -215,6 +216,34 @@
     that: headless_keep | difference(verify_manual.stdout_lines) == []
     fail_msg: "Not marked manual: {{ headless_keep | difference(verify_manual.stdout_lines) }}"
     quiet: true
+
+- name: Read the tailnet state
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: verify_tailscale
+  changed_when: false
+  when: tailscale_enabled
+
+- name: Check the box is on its tailnet
+  ansible.builtin.assert:
+    that: (verify_tailscale.stdout | from_json).BackendState == 'Running'
+    fail_msg: "tailscaled is {{ (verify_tailscale.stdout | from_json).BackendState }}"
+    quiet: true
+  when: tailscale_enabled
+
+# The same DNS checks, asked at the box's tailnet address.
+- name: Run the smoke checks over the tailnet
+  ansible.builtin.command:
+    cmd: /usr/local/bin/pihole-smoke.py
+  environment:
+    PIHOLE_API: http://localhost/api
+    PIHOLE_PASSWORD_FILE: /etc/pihole-secrets/api-password
+    SMOKE_DNS_HOST: "{{ (verify_tailscale.stdout | from_json).Self.TailscaleIPs[0] }}"
+    SMOKE_RESOLVE_DOMAIN: "{{ verify_resolve_domain }}"
+    SMOKE_BLOCKED_DOMAIN: "{{ verify_blocked_domain }}"
+  register: verify_smoke_tailnet
+  changed_when: false
+  when: tailscale_enabled and tailscale_serve_dns
 
 # Debian's patterns skip Raspbian's sources, silently; this asks
 # unattended-upgrade's own matcher about every source apt uses.

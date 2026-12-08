@@ -1,0 +1,4 @@
+---
+# Tailscale publishes a 32-bit Raspbian suite for armv6/armv7 userlands.
+tailscale_apt_distro: "{{ 'raspbian' if ansible_architecture is match('armv[67]') else 'debian' }}"
+tailscale_apt_url: "https://pkgs.tailscale.com/stable/{{ tailscale_apt_distro }}"

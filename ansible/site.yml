@@ -21,3 +21,6 @@
       tags: [backup]
     - role: hardening # firewall, drop unused services, force HTTPS admin
       tags: [hardening]
+    - role: tailscale # optional: join a tailnet, answer DNS there
+      tags: [tailscale]
+      when: tailscale_enabled

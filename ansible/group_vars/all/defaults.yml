@@ -67,3 +67,17 @@ hardening_sysctl:
 # Cap on the on-disk journal (`maintenance`; `verify` checks it), sized for a
 # small SD card.
 maintenance_journal_max_use: 100M
+
+# Tailscale (`tailscale` role), off unless local.yml turns it on. The box joins
+# a tailnet and, with tailscale_serve_dns, answers DNS from it. Leave
+# tailscale_login_server empty for Tailscale's own service, or set a Headscale
+# URL. Only the first join needs tailscale_auth_key, a one-time key; pass it
+# for that run (-e @keyfile.yml) rather than keeping it. A tagged key on
+# Headscale also needs tailscale_tags.
+tailscale_enabled: false
+tailscale_login_server: ""
+tailscale_auth_key: ""
+tailscale_tags: []
+tailscale_serve_dns: true
+# tailscaled's WireGuard port, the package default; `verify` expects it.
+tailscale_port: 41641

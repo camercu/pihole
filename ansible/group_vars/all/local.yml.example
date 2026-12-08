@@ -42,3 +42,8 @@ authorized_ssh_keys: []
 
 # NAS hosting the restic backup repo (see README "Backups").
 # backup_nas_host: nas.home.arpa
+
+# Tailscale (see README "Tailscale"): join a tailnet and answer DNS there.
+# tailscale_enabled: true
+# tailscale_login_server: https://headscale.example.com  # omit for Tailscale's own
+# tailscale_tags: ["tag:dns"]
