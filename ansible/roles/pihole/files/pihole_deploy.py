@@ -144,6 +144,17 @@ def split_allow(entries):
     return exact, regex
 
 
+def fetched_only(fetched, local):
+    """Fetched allowlist domains that allow.list does not list itself.
+
+    Both sources write allow/exact rows under distinct comments. A domain in
+    both belongs to allow.list; offered to the fetched pass too, its row reads
+    as a hand-added collision there on every run.
+    """
+    own = set(local)
+    return [d for d in dict.fromkeys(fetched) if d not in own]
+
+
 def host_domain(line):
     """Domain from a plain or hosts-format line ('0.0.0.0 example.com' -> example.com)."""
     return line.split()[-1]
@@ -1041,7 +1052,8 @@ def main():
             fetched += domains
             fetched_ok = fetched_ok and ok
         reconcile_membership(
-            sid, allow_kind("exact"), network_wide(fetched),
+            sid, allow_kind("exact"),
+            network_wide(fetched_only(fetched, local_allow_exact)),
             allow_remove=fetched_ok, comment=MANAGED_FETCHED, record=manifest_out,
             flush=flush,
             known=known_identities(manifest_in, "allow/exact", MANAGED_FETCHED))

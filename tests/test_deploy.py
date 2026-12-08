@@ -1467,3 +1467,14 @@ def test_no_seed_means_no_write(monkeypatch):
     deploy.remove_installer_seed("sid")
     assert [c for c in calls if c[0] == "POST"] == []
     assert not deploy.changed["adlists"]
+
+
+def test_fetched_allowlist_skips_what_allow_list_owns():
+    # Both reconciles write allow/exact rows. A domain in both sources is
+    # allow.list's, or the fetched pass reads its row as a hand-added collision.
+    fetched = ["a.com", "shared.com", "b.com", "shared.com"]
+    assert deploy.fetched_only(fetched, ["shared.com", "local.com"]) == ["a.com", "b.com"]
+
+
+def test_fetched_allowlist_kept_whole_without_local_entries():
+    assert deploy.fetched_only(["a.com", "b.com"], []) == ["a.com", "b.com"]
