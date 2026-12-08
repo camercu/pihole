@@ -1,5 +1,8 @@
 {# Managed by Ansible (roles/common). Edit lan_hosts in group_vars/all.yml. #}
 127.0.0.1       localhost
+# The box's own name at its LAN address, so sudo resolves it whatever
+# lan_hosts holds. Not 127.0.1.1: Pi-hole serves this file to LAN clients.
+{{ "%-15s" | format(ansible_default_ipv4.address) }} {{ pihole_hostname }}
 ::1             localhost ip6-localhost ip6-loopback
 ff02::1         ip6-allnodes
 ff02::2         ip6-allrouters
