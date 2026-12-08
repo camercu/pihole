@@ -1,0 +1,7 @@
+# Managed by Ansible (roles/maintenance).
+# Pi OS keeps the journal in RAM (40-rpi-volatile-storage.conf), so a watchdog
+# or weekly reboot erased the evidence of why. Keep it on disk, capped to spare
+# the SD card. This file sorts after the Pi OS one, so it wins.
+[Journal]
+Storage=persistent
+SystemMaxUse={{ maintenance_journal_max_use }}

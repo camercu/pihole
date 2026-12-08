@@ -24,6 +24,21 @@
     group: root
     mode: "0644"
 
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Keep the journal on disk, capped
+  ansible.builtin.template:
+    src: 90-pihole-journald.conf.j2
+    dest: /etc/systemd/journald.conf.d/90-pihole.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
 - name: Remove superseded root cron jobs
   ansible.builtin.cron:
     name: "{{ item }}"

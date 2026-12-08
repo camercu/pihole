@@ -115,6 +115,40 @@
   loop_control:
     label: "{{ item.0.key }}"
 
+- name: Read the journald settings
+  ansible.builtin.command: systemd-analyze cat-config systemd/journald.conf
+  register: verify_journald
+  changed_when: false
+
+- name: Find the persistent journal
+  ansible.builtin.find:
+    paths: /var/log/journal
+    patterns: system.journal
+    recurse: true
+  register: verify_journal_files
+
+# A watchdog or weekly reboot otherwise erases why the box went down.
+- name: Check the journal survives reboots, capped
+  ansible.builtin.assert:
+    that:
+      - (verify_journald.stdout_lines | select('match', '^Storage=') | last) == 'Storage=persistent'
+      - >-
+        (verify_journald.stdout_lines | select('match', '^SystemMaxUse=') | last)
+        == 'SystemMaxUse=' ~ maintenance_journal_max_use
+      - verify_journal_files.matched > 0
+    quiet: true
+
+# Pi OS enables it (40-rpi-enable-watchdog.conf): a hung box reboots itself.
+- name: Read the hardware watchdog state
+  ansible.builtin.slurp:
+    src: /sys/class/watchdog/watchdog0/state
+  register: verify_watchdog
+
+- name: Check the hardware watchdog runs
+  ansible.builtin.assert:
+    that: verify_watchdog.content | b64decode | trim == 'active'
+    quiet: true
+
 # Debian's patterns skip Raspbian's sources, silently; this asks
 # unattended-upgrade's own matcher about every source apt uses.
 - name: Check unattended-upgrades covers every package source
