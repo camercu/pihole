@@ -2,10 +2,11 @@
 # Security hardening for the Pi-hole host. Each item is low/zero usability cost
 # (see README "Security"). Idempotent: FTL config is read before it is set.
 
-# --- 1. rpcbind: unused (no NFS) attack surface + amplification vector --------
-- name: Remove rpcbind (no NFS in use)
+# --- 1. Services a headless DNS box never uses: attack surface, RAM, CPU ------
+# rpcbind is also an amplification vector.
+- name: Remove unused services
   ansible.builtin.apt:
-    name: rpcbind
+    name: "{{ hardening_absent_packages }}"
     state: absent
     purge: true
     autoremove: true

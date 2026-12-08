@@ -5,3 +5,6 @@ hardening_lan_subnet: 192.168.1.0/24
 # Pi-hole webserver bind: plain HTTP on loopback only (for the local API the
 # reconciler uses), HTTPS on all interfaces (LAN admin is forced to TLS).
 hardening_webserver_port: "127.0.0.1:80o,443os,[::]:443os"
+# Packages a headless DNS box never uses (no NFS, Bluetooth, printing, or
+# desktop disk automount).
+hardening_absent_packages: [rpcbind, bluez, cups-daemon, udisks2]
