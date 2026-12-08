@@ -1420,3 +1420,50 @@ def test_resolve_password_preserves_inner_whitespace(tmp_path):
     f = tmp_path / "pw"
     _write(f, "a b\tc\n")  # only the trailing newline is stripped
     assert deploy.resolve_password({"PIHOLE_PASSWORD_FILE": str(f)}) == "a b\tc"
+
+
+# --- the installer's seeded adlist ----------------------------------------
+
+_SEED_URL = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+_SEED_COMMENT = "Migrated from /etc/pihole/adlists.list"
+
+
+def _seed_api(monkeypatch, rows):
+    """Fake FTL holding `rows` as block adlists; returns the recorded calls."""
+    calls = []
+    monkeypatch.setattr(deploy, "changed", dict.fromkeys(deploy.changed, False))
+
+    def fake_api(method, path, sid=None, body=None, retry_dropped=None):
+        calls.append((method, path, body))
+        if method == "GET":
+            return 200, {"lists": rows}
+        return 204, {}
+
+    monkeypatch.setattr(deploy, "api", fake_api)
+    return calls
+
+
+def test_installer_seed_is_removed_and_gravity_rebuilds(monkeypatch):
+    calls = _seed_api(monkeypatch, [
+        {"address": _SEED_URL, "comment": _SEED_COMMENT},
+        {"address": "https://x.example/list.txt", "comment": deploy.MANAGED},
+    ])
+    deploy.remove_installer_seed("sid")
+    deletes = [c for c in calls if c[0] == "POST"]
+    assert deletes == [("POST", "/lists:batchDelete",
+                        [{"item": _SEED_URL, "type": "block"}])]
+    assert deploy.changed["adlists"]
+
+
+def test_same_list_added_by_hand_is_left_alone(monkeypatch):
+    calls = _seed_api(monkeypatch, [{"address": _SEED_URL, "comment": "mine"}])
+    deploy.remove_installer_seed("sid")
+    assert [c for c in calls if c[0] == "POST"] == []
+    assert not deploy.changed["adlists"]
+
+
+def test_no_seed_means_no_write(monkeypatch):
+    calls = _seed_api(monkeypatch, [])
+    deploy.remove_installer_seed("sid")
+    assert [c for c in calls if c[0] == "POST"] == []
+    assert not deploy.changed["adlists"]

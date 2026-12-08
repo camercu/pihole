@@ -950,6 +950,37 @@ def apply_changes(sid, need):
             die(f"DNS reload failed (HTTP {st}): {j}")
 
 
+# A fresh Pi-hole v6 holds this one block adlist, under this comment. The
+# installer chose it, not an admin, so it is no hand edit to preserve: left in
+# place, `verify` reports it as drift on a box nobody has touched.
+INSTALLER_SEED = ("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+                  "Migrated from /etc/pihole/adlists.list")
+
+
+def remove_installer_seed(sid):
+    """Delete the installer's seeded adlist, so the box holds only what the
+    files describe. Matches address and comment both: the same list added by
+    hand carries another comment and stays. Listed in adlists.txt, it comes
+    back as a managed row in the same run."""
+    st, j = api("GET", ADLIST.path, sid)
+    if st != 200:
+        die(f"GET {ADLIST.label} failed (HTTP {st}): {j}")
+    seed = [x[ADLIST.field] for x in j.get(ADLIST.collection, [])
+            if (x.get(ADLIST.field), x.get("comment")) == INSTALLER_SEED]
+    if not seed:
+        return
+    st, j = api("POST", ADLIST.del_path, sid,
+                [{"item": a, **ADLIST.del_extra} for a in seed],
+                retry_dropped=True)  # a resend's 404 is in _DELETED
+    if st not in _DELETED:
+        die(f"removing the installer's default adlist failed (HTTP {st}): {j}")
+    if st == 404:
+        _confirm_gone(sid, ADLIST.path, ADLIST.collection, ADLIST.field, seed,
+                      "the installer's default adlist")
+    changed[ADLIST.bucket] = True
+    print(f"  - installer's default adlist: {', '.join(seed)}")
+
+
 def main():
     if config_root_missing(DIR):
         die(f"config root {DIR!r} does not exist; refusing to reconcile, since "
@@ -1026,6 +1057,7 @@ def main():
             for name, path in groups
         ]
         desired = assemble_desired(read_file("adlists.txt"), group_inputs)
+        remove_installer_seed(sid)
         reconcile_membership(
             sid, ADLIST, desired["adlists"], record=manifest_out, flush=flush,
             allow_remove="adlists.txt" not in absent and groups_readable,

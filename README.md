@@ -161,6 +161,10 @@ Two layers, both run in [CI](.github/workflows/ci.yml) on every push:
 - `allow.list` — allowed domains, exact or regex, one per line
 - `allowlist-urls.txt` — remote allowlists to fetch and allow
 
+The installer seeds one blocklist of its own, StevenBlack's hosts list. The
+deploy removes it, so the box holds only the lists these files name. List it in
+`adlists.txt` to keep it.
+
 **Groups** let you block extra things for *some* devices only. Each subdirectory
 of `ansible/roles/pihole/files/groups/` is a Pi-hole group (the directory name is
 the group name), holding up to three files:
