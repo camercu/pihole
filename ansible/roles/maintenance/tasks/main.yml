@@ -16,6 +16,14 @@
     group: root
     mode: "0644"
 
+- name: Patch from the sources Pi OS installs from
+  ansible.builtin.copy:
+    src: 52pihole-origins
+    dest: /etc/apt/apt.conf.d/52pihole-origins
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Remove superseded root cron jobs
   ansible.builtin.cron:
     name: "{{ item }}"

@@ -68,6 +68,15 @@
     that: verify_smoke.rc == 0
     fail_msg: "smoke checks failed (see output above)"
 
+# Debian's patterns skip Raspbian's sources, silently; this asks
+# unattended-upgrade's own matcher about every source apt uses.
+- name: Check unattended-upgrades covers every package source
+  ansible.builtin.script:
+    cmd: uu_coverage.py
+    executable: /usr/bin/python3
+  register: verify_uu
+  changed_when: false
+
 - name: Admin UI answers over HTTPS
   ansible.builtin.uri:
     url: https://localhost/admin/

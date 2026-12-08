@@ -1,0 +1,9 @@
+// Managed by Ansible (roles/maintenance).
+// Debian's defaults name origin=Debian, which no Raspbian source carries, so
+// on 32-bit Pi OS unattended-upgrades patched nothing. Apt appends these to
+// that list. Raspbian has no separate security suite: fixes land in the main
+// archive, so the whole archive is allowed. Verify fails on any source left out.
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Raspbian,codename=${distro_codename},label=Raspbian";
+        "origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation";
+};
