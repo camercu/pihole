@@ -34,3 +34,32 @@ lan_zones: []
 # The only accounts sshd lets in (`hardening`; `verify` checks sshd -T). Add
 # any other admin account here.
 hardening_ssh_allow_users: ["{{ ansible_user }}"]
+
+# Kernel settings `hardening` writes and `verify` checks against the live box.
+# Forwarding is left alone: a Pi-hole may also be a Tailscale subnet router or
+# exit node.
+hardening_sysctl:
+  # No redirects or source routing. Reverse-path filtering is loose (2):
+  # strict mode drops Tailscale traffic arriving on tailscale0.
+  net.ipv4.conf.all.rp_filter: 2
+  net.ipv4.conf.default.rp_filter: 2
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.secure_redirects: 0
+  net.ipv4.conf.default.secure_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.default.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.default.accept_source_route: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.conf.default.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.tcp_syncookies: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.default.accept_redirects: 0
+  net.ipv6.conf.all.accept_source_route: 0
+  net.ipv6.conf.default.accept_source_route: 0
+  # Hide kernel pointers and logs from users; no BPF for them.
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  kernel.unprivileged_bpf_disabled: 1

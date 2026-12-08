@@ -1,0 +1,5 @@
+# Managed by Ansible (roles/hardening). Sorts after the distribution's
+# sysctl.d files, so these values win.
+{% for key, value in hardening_sysctl.items() %}
+{{ key }} = {{ value }}
+{% endfor %}

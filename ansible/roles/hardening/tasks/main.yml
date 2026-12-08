@@ -58,6 +58,15 @@
     state: absent
   notify: Reload sshd
 
+- name: Write the kernel hardening settings
+  ansible.builtin.template:
+    src: 99-hardening-sysctl.conf.j2
+    dest: /etc/sysctl.d/99-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Load the kernel settings
+
 # --- 5. Host firewall: default-deny, allow only LAN to needed services --------
 - name: Install ufw
   ansible.builtin.apt:
