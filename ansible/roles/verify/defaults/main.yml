@@ -1,7 +1,9 @@
 ---
 # Probe domains for the post-deploy smoke test (roles/verify).
 verify_resolve_domain: example.com # must resolve through Pi-hole -> unbound
-verify_blocked_domain: doubleclick.net # on the default adlists; must be sinkholed
+# Must be on a list in adlists.txt (AdSense's ad server; hagezi pro blocks
+# googlesyndication.com). Changing the lists? `dig` it against the Pi-hole.
+verify_blocked_domain: pagead2.googlesyndication.com
 verify_unbound_port: 5335 # unbound's local listener; must answer directly
 # sshd -T lines verify requires (roles/hardening sets them), plus one
 # allowusers line per allowed account.

@@ -15,7 +15,7 @@ Environment:
   SMOKE_DNS_HOST       resolver to query   (default 127.0.0.1)
   SMOKE_DNS_PORT       resolver port       (default 53)
   SMOKE_RESOLVE_DOMAIN domain that must resolve      (default example.com)
-  SMOKE_BLOCKED_DOMAIN domain that must be blocked   (default doubleclick.net)
+  SMOKE_BLOCKED_DOMAIN domain that must be blocked   (default pagead2.googlesyndication.com)
   SMOKE_UNBOUND_PORT   if set, also require unbound to answer on this port
   SMOKE_LAN_HOSTS      JSON lan_hosts; each name must answer its one address
   SMOKE_LAN_ZONES      JSON lan_zones; the apex and a name under it must too
@@ -210,7 +210,7 @@ def main():
     dns_host = os.environ.get("SMOKE_DNS_HOST", "127.0.0.1")
     dns_port = os.environ.get("SMOKE_DNS_PORT", "53")
     resolve_domain = os.environ.get("SMOKE_RESOLVE_DOMAIN", "example.com")
-    blocked_domain = os.environ.get("SMOKE_BLOCKED_DOMAIN", "doubleclick.net")
+    blocked_domain = os.environ.get("SMOKE_BLOCKED_DOMAIN", "pagead2.googlesyndication.com")
     unbound_port = os.environ.get("SMOKE_UNBOUND_PORT")
 
     checks = []  # (ok, label)
