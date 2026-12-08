@@ -149,6 +149,29 @@
     that: verify_watchdog.content | b64decode | trim == 'active'
     quiet: true
 
+- name: Read the listening sockets and their processes
+  ansible.builtin.command: ss --listening --numeric --tcp --udp --processes --no-header
+  register: verify_ss
+  changed_when: false
+
+- name: Check only expected services listen
+  ansible.builtin.assert:
+    that: unexpected == []
+    fail_msg: "Unexpected listeners: {{ unexpected }}; add any intended one to verify_listeners_extra"
+    quiet: true
+  vars:
+    # proto/port/process, from lines like
+    # udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:* users:(("avahi-daemon",pid=657,fd=12))
+    sockets: >-
+      {{ verify_ss.stdout_lines
+         | map('regex_replace',
+               '^(\S+)\s+\S+\s+\S+\s+\S+\s+\S*:(\d+)\s.*?(?:users:\(\("([^"]+)".*)?$',
+               '\1/\2/\3')
+         | unique | list }}
+    unexpected: >-
+      {{ sockets | reject('in', verify_listeners + verify_listeners_extra)
+         | reject('regex', verify_listeners_ignored | join('|')) | list }}
+
 # Debian's patterns skip Raspbian's sources, silently; this asks
 # unattended-upgrade's own matcher about every source apt uses.
 - name: Check unattended-upgrades covers every package source

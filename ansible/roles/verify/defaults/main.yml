@@ -15,3 +15,19 @@ verify_sshd_key_only:
   - passwordauthentication no
   - kbdinteractiveauthentication no
   - authenticationmethods publickey
+
+# proto/port/process that may listen. Anything else fails verify, so a package
+# that quietly opens a port is caught. Add site extras in local.yml, e.g.
+# udp/67/pihole-FTL for Pi-hole's DHCP server or udp/41641/tailscaled.
+verify_listeners:
+  - tcp/22/sshd
+  - tcp/53/pihole-FTL
+  - udp/53/pihole-FTL
+  - tcp/80/pihole-FTL # loopback only (hardening_webserver_port)
+  - tcp/443/pihole-FTL
+  - tcp/5335/unbound # loopback only
+  - udp/5335/unbound
+  - udp/5353/avahi-daemon
+verify_listeners_extra: []
+# Sockets on a random port: avahi's reply sockets and tailscaled's peer API.
+verify_listeners_ignored: ['udp/\d+/avahi-daemon$', 'tcp/\d+/tailscaled$']
