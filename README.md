@@ -385,7 +385,10 @@ nix-shell --run 'cd ansible && ansible-playbook verify.yml'
 
 It asserts that `pihole-FTL` and `unbound` are running, gravity is loaded and
 blocking is on, a normal domain resolves, a known ad domain is sinkholed,
-unbound answers directly on `:5335`, and the admin UI responds over HTTPS. The
+unbound answers directly on `:5335`, each `lan_hosts` name and `lan_zones` zone
+answers exactly its configured address (a stale cache after a host moves
+fails here), and the admin UI responds over HTTPS. It also checks the host
+hardening (see **Security**). The
 probe domains are overridable (`roles/verify/defaults/main.yml`). The same
 checks (`roles/verify/files/pihole_smoke.py`) are exercised against a real
 container in CI, so the logic is trusted.
@@ -407,8 +410,8 @@ zero/low usability cost:
 - **Host firewall** (`ufw`): default-deny inbound, allowing only the LAN
   (`hardening_lan_subnet`) to SSH (22), DNS (53), admin HTTPS (443), and mDNS
   (5353).
-- **Removes `rpcbind`** (port 111) — unused without NFS; a known amplification
-  vector.
+- **Removes unused services** (`hardening_absent_packages`): `rpcbind` (port
+  111, a known amplification vector), `bluez`, `cups-daemon`, and `udisks2`.
 - **Disables Pi-hole FTL's NTP server** (port 123); the clock still syncs via
   `systemd-timesyncd`.
 - **Forces HTTPS** for the admin UI — plain HTTP is bound to loopback only (so
@@ -417,11 +420,31 @@ zero/low usability cost:
 - **Key-only SSH** (`PasswordAuthentication no`) — enforced *once an SSH key is
   provisioned* (`authorized_ssh_keys` non-empty). Left enabled otherwise so a
   password-bootstrap user isn't locked out; add your key, re-run, and it flips.
+- **sshd lets in only `hardening_ssh_allow_users`** (default: `ansible_user`)
+  and refuses agent, TCP, and X11 forwarding and tunnels. The drop-in is
+  `00-hardening.conf`: sshd keeps the first value it reads, so it must sort
+  before Pi OS's own drop-ins.
+- **Kernel settings** (`hardening_sysctl`): no ICMP redirects or source
+  routing, loose reverse-path filtering, SYN cookies, and kernel pointers,
+  logs, and BPF hidden from users. Forwarding is left alone, so the box can
+  still be a Tailscale subnet router or exit node.
 
 Already in place by design: Pi-hole answers only the local subnet (not an open
 resolver), Unbound does DNSSEC validation with hardening flags, the upstream is
 DNS-over-TLS, and the admin password is set. Security patches are applied by
-`unattended-upgrades`.
+`unattended-upgrades`, from every source apt uses: Debian's default patterns
+name only `origin=Debian`, so on 32-bit (Raspbian) Pi OS they matched nothing
+until `52pihole-origins` added the Raspbian and Raspberry Pi sources.
+
+The journal is kept on disk (capped at `maintenance_journal_max_use`), so the
+reason for a watchdog or weekly reboot survives it.
+
+`verify.yml` checks each of these on the live box: the effective `sshd -T`
+settings and a refused password login, each kernel setting, that
+unattended-upgrades covers every package source, the on-disk journal and the
+hardware watchdog, and that nothing listens beyond `verify_listeners` (add
+intended extras, such as `udp/67/pihole-FTL` for DHCP, to
+`verify_listeners_extra` in `local.yml`).
 
 Change the allowed subnet via `hardening_lan_subnet` in `roles/hardening/defaults/main.yml`.
 
