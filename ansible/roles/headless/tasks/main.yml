@@ -1,0 +1,111 @@
+---
+# For a Pi flashed with the Desktop image instead of Lite. A DNS box needs
+# none of the desktop, its apps, browsers, VNC, printing, Bluetooth, the NFS
+# client, hardware-hacking libraries, or a compiler. Removing the rpd-*
+# metapackages lets autoremove take the apps they pulled in. On Lite this
+# changes nothing.
+- name: Mark what keeps the Pi reachable and serving DNS as manually installed
+  ansible.builtin.command:
+    argv: [apt-mark, manual, "{{ item }}"]
+  loop: "{{ headless_keep }}"
+  register: headless_marked
+  changed_when: "'already set to manually installed' not in headless_marked.stdout"
+
+- name: Find the desktop metapackages
+  ansible.builtin.command:
+    argv: [dpkg-query, --show, "--showformat=${Package}\n", "rpd-*"]
+  register: headless_rpd
+  changed_when: false
+  failed_when: false
+  # Read-only, so check mode sees rpd-* drift too.
+  check_mode: false
+
+- name: Remove the desktop and everything that came with it
+  ansible.builtin.apt:
+    name: "{{ headless_rpd.stdout_lines + headless_packages }}"
+    state: absent
+    purge: true
+    autoremove: true
+  vars:
+    headless_packages:
+      # Desktop session, remote desktop, and services
+      - lightdm
+      - labwc
+      - xserver-xorg-core
+      - wayvnc
+      - realvnc-vnc-server
+      - packagekit
+      - udisks2
+      - rpi-connect
+      - rpi-connect-lite
+      - rpi-usb-gadget
+      # Browsers, desktop leftovers, fonts, and scanning. alsa-utils stays:
+      # raspberrypi-sys-mods and raspi-config depend on it.
+      - chromium
+      - firefox
+      - lynx
+      - lxterminal
+      - dbus-x11
+      - xauth
+      - colord
+      - sane-utils
+      - sane-airscan
+      - adwaita-icon-theme
+      - gcr
+      - gcr4
+      - fontconfig
+      - fontconfig-config
+      - python3-tk
+      - fonts-dejavu-core
+      - fonts-dejavu-mono
+      - fonts-droid-fallback
+      - fonts-freefont-ttf
+      - fonts-liberation
+      - fonts-liberation-sans-narrow
+      - fonts-noto-mono
+      - fonts-urw-base35
+      - xfonts-utils
+      # Printing, Bluetooth, NFS
+      - cups-daemon
+      - bluez
+      - bluez-firmware
+      - rpcbind
+      - nfs-common
+      # Developer tools. make stays (git needs it), and so does
+      # device-tree-compiler (rpi-eeprom needs it).
+      - build-essential
+      - gdb
+      - gcc
+      - gcc-14
+      - cpp-14
+      - libc6-dev
+      - rpcsvc-proto
+      # apt keeps the running kernel's headers unless named.
+      - linux-headers-*
+      - manpages-dev
+      - pkg-config
+      - lua5.1
+      - luajit
+      # Camera, video, and GPIO hacking
+      - rpicam-apps-lite
+      - v4l-utils
+      - mkvtoolnix
+      - libmtp-runtime
+      - gpiod
+      - python3-gpiozero
+      - python3-libgpiod
+      - python3-rpi-lgpio
+      - python3-smbus2
+      - python3-spidev
+      # Firmware for Wi-Fi chips no Pi has; firmware-brcm80211 stays
+      - firmware-atheros
+      - firmware-libertas
+      - firmware-mediatek
+      - firmware-realtek
+
+- name: Boot to a console
+  ansible.builtin.file:
+    src: /lib/systemd/system/multi-user.target
+    dest: /etc/systemd/system/default.target
+    state: link
+  notify: Leave the desktop now

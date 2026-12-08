@@ -172,6 +172,50 @@
       {{ sockets | reject('in', verify_listeners + verify_listeners_extra)
          | reject('regex', verify_listeners_ignored | join('|')) | list }}
 
+- name: Find desktop packages
+  ansible.builtin.command:
+    argv: [dpkg-query, --show, "--showformat=${db:Status-Abbrev} ${Package}\n",
+           "rpd-*", "xserver-*", "xwayland", "labwc", "wayfire", "lightdm",
+           "chromium*", "firefox*", "libreoffice*", "scratch*", "thonny",
+           "geany", "vlc", "wayvnc", "realvnc-*", "rpi-userguide",
+           "build-essential", "gdb", "gcc", "gcc-14", "lxterminal", "fonts-*",
+           "colord", "linux-headers-*", "rpi-connect*"]
+  register: verify_desktop_packages
+  changed_when: false
+  failed_when: false
+
+- name: Check no desktop package is installed
+  ansible.builtin.assert:
+    that: installed == []
+    fail_msg: "Still installed: {{ installed }}"
+    quiet: true
+  vars:
+    installed: >-
+      {{ verify_desktop_packages.stdout_lines | select('match', '^ii ')
+         | map('regex_replace', '^ii +', '') | list }}
+
+- name: Read the boot target
+  ansible.builtin.command: systemctl get-default
+  register: verify_boot_target
+  changed_when: false
+
+- name: Check the Pi boots to a console, not a desktop
+  ansible.builtin.assert:
+    that: verify_boot_target.stdout == "multi-user.target"
+    fail_msg: "Boots to {{ verify_boot_target.stdout }}"
+    quiet: true
+
+- name: Read the manually installed packages
+  ansible.builtin.command: apt-mark showmanual
+  register: verify_manual
+  changed_when: false
+
+- name: Check autoremove can never take what keeps the Pi reachable
+  ansible.builtin.assert:
+    that: headless_keep | difference(verify_manual.stdout_lines) == []
+    fail_msg: "Not marked manual: {{ headless_keep | difference(verify_manual.stdout_lines) }}"
+    quiet: true
+
 # Debian's patterns skip Raspbian's sources, silently; this asks
 # unattended-upgrade's own matcher about every source apt uses.
 - name: Check unattended-upgrades covers every package source

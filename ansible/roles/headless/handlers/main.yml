@@ -1,0 +1,6 @@
+---
+# Leaves the desktop session, and the VNC server it started, without a reboot.
+- name: Leave the desktop now
+  ansible.builtin.command:
+    argv: [systemctl, isolate, multi-user.target]
+  changed_when: true

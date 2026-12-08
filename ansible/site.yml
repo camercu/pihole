@@ -7,6 +7,8 @@
   roles:
     - role: common # hostname, base packages, /etc/hosts, ssh keys
       tags: [common]
+    - role: headless # remove the desktop a Desktop image ships
+      tags: [headless]
     - role: unbound # encrypted DoT forwarder + local records + safesearch
       tags: [unbound]
     - role: pihole # Pi-hole install, adlists, allowlists, upstream -> unbound

@@ -52,6 +52,7 @@ ansible/
     local.yml               # gitignored: connection + per-site facts (see below)
   roles/
     common/                 # hostname, locale, timezone, packages, /etc/hosts, ssh keys
+    headless/               # remove the desktop if flashed with the Desktop image
     unbound/                # install + config templates, root hints, SafeSearch
     pihole/                 # unattended install, upstream→unbound, adlists/allowlists
     alerting/               # OnFailure= notifier for the scheduled jobs
@@ -429,6 +430,12 @@ zero/low usability cost:
   logs, and BPF hidden from users. Forwarding is left alone, so the box can
   still be a Tailscale subnet router or exit node.
 
+The `headless` role covers a Pi flashed with the Desktop image instead of
+Lite. It purges the desktop, VNC, browsers, compilers, and the apps the
+`rpd-*` metapackages pulled in, and boots to a console. It first marks the
+packages in `headless_keep` (SSH, networking, firewall, kernel, Unbound) as
+manually installed, so autoremove cannot take them. On Lite it changes nothing.
+
 Already in place by design: Pi-hole answers only the local subnet (not an open
 resolver), Unbound does DNSSEC validation with hardening flags, the upstream is
 DNS-over-TLS, and the admin password is set. Security patches are applied by
@@ -442,7 +449,9 @@ reason for a watchdog or weekly reboot survives it.
 `verify.yml` checks each of these on the live box: the effective `sshd -T`
 settings and a refused password login, each kernel setting, that
 unattended-upgrades covers every package source, the on-disk journal and the
-hardware watchdog, and that nothing listens beyond `verify_listeners` (add
+hardware watchdog, that no desktop package is installed and the box boots to
+a console, that every `headless_keep` package is marked manual, and that
+nothing listens beyond `verify_listeners` (add
 intended extras, such as `udp/67/pihole-FTL` for DHCP, to
 `verify_listeners_extra` in `local.yml`).
 

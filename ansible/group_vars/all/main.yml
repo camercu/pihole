@@ -17,3 +17,22 @@ unbound_listen_port: 5335 # Pi-hole's documented default unbound port
 # The real value is encrypted in vault.yml as vault_pihole_web_password (see
 # README "Secrets"); undefined => the admin password is left unset.
 pihole_web_password: "{{ vault_pihole_web_password | default('') }}"
+
+# Packages `headless` marks manually installed, so no autoremove can take them
+# as a side effect of a purge; `verify` checks the marks. The kernel package
+# matches the running kernel's flavor (rpi-v7 on a Pi 2, rpi-2712 on a Pi 5).
+headless_keep:
+  - openssh-server
+  - network-manager
+  - avahi-daemon
+  - ufw
+  - sudo
+  - python3
+  - python3-apt
+  - unattended-upgrades
+  - systemd-timesyncd
+  - raspi-firmware
+  - "linux-image-{{ ansible_kernel | regex_search('rpi-.*$') }}"
+  - unbound
+  - curl
+  - sqlite3
