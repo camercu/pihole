@@ -43,12 +43,19 @@
 # --- 4. sshd: no root login (use the unprivileged user + sudo) ----------------
 - name: Harden sshd via drop-in
   ansible.builtin.template:
-    src: 99-hardening.conf.j2
-    dest: /etc/ssh/sshd_config.d/99-hardening.conf
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
     owner: root
     group: root
     mode: "0644"
     validate: sshd -t -f %s
+  notify: Reload sshd
+
+# The old name sorted last, so any earlier drop-in overrode it.
+- name: Remove the old sshd drop-in
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/99-hardening.conf
+    state: absent
   notify: Reload sshd
 
 # --- 5. Host firewall: default-deny, allow only LAN to needed services --------

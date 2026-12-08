@@ -30,3 +30,7 @@ lan_hosts: []
 # depth, resolves to `ip` (unbound `local-zone ... redirect`). For a host that
 # serves many names behind one reverse proxy.
 lan_zones: []
+
+# The only accounts sshd lets in (`hardening`; `verify` checks sshd -T). Add
+# any other admin account here.
+hardening_ssh_allow_users: ["{{ ansible_user }}"]

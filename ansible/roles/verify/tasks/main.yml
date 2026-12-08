@@ -68,6 +68,39 @@
     that: verify_smoke.rc == 0
     fail_msg: "smoke checks failed (see output above)"
 
+- name: Read the effective sshd settings
+  ansible.builtin.command: sshd -T
+  register: verify_sshd
+  changed_when: false
+
+# sshd -T shows what wins across every drop-in, not what one file says.
+- name: Check sshd refuses root, forwarding, and accounts not allowed
+  ansible.builtin.assert:
+    that: item in verify_sshd.stdout_lines
+    fail_msg: "sshd -T lacks '{{ item }}'"
+    quiet: true
+  loop: >-
+    {{ verify_sshd_settings + (verify_sshd_key_only if authorized_ssh_keys else [])
+       + hardening_ssh_allow_users | map('regex_replace', '^', 'allowusers ') | list }}
+
+- name: Offer a password from the controller
+  ansible.builtin.command:
+    argv: [ssh, -o, BatchMode=yes, -o, PubkeyAuthentication=no, -o, ConnectTimeout=10,
+           "{{ ansible_user }}@{{ ansible_host }}", "true"]
+  delegate_to: localhost
+  become: false
+  register: verify_ssh_password
+  changed_when: false
+  failed_when: false
+  when: authorized_ssh_keys | length > 0
+
+- name: Check sshd answers and offers no password method
+  ansible.builtin.assert:
+    that: "'Permission denied (publickey).' in verify_ssh_password.stderr"
+    fail_msg: "{{ verify_ssh_password.stderr }}"
+    quiet: true
+  when: authorized_ssh_keys | length > 0
+
 # Debian's patterns skip Raspbian's sources, silently; this asks
 # unattended-upgrade's own matcher about every source apt uses.
 - name: Check unattended-upgrades covers every package source

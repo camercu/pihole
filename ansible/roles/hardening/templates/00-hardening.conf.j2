@@ -1,0 +1,21 @@
+# Managed by Ansible (roles/hardening).
+# sshd keeps the first value it reads for each setting, and this file sorts
+# before every other drop-in (Pi OS adds 50-cloud-init.conf), so these win.
+PermitRootLogin no
+AllowUsers {{ hardening_ssh_allow_users | join(' ') }}
+{% if authorized_ssh_keys | length > 0 %}
+# An SSH key is provisioned for this host, so enforce key-only auth.
+# (Left enabled when no key is set, so a password-bootstrap user isn't locked out.)
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+{% endif %}
+# Nothing here tunnels or forwards; refuse it, so a stolen key cannot pivot.
+AllowAgentForwarding no
+AllowTcpForwarding no
+X11Forwarding no
+PermitTunnel no
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2

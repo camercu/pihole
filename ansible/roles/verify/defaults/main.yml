@@ -3,3 +3,15 @@
 verify_resolve_domain: example.com # must resolve through Pi-hole -> unbound
 verify_blocked_domain: doubleclick.net # on the default adlists; must be sinkholed
 verify_unbound_port: 5335 # unbound's local listener; must answer directly
+# sshd -T lines verify requires (roles/hardening sets them), plus one
+# allowusers line per allowed account.
+verify_sshd_settings:
+  - permitrootlogin no
+  - allowagentforwarding no
+  - allowtcpforwarding no
+  - x11forwarding no
+  - permittunnel no
+verify_sshd_key_only:
+  - passwordauthentication no
+  - kbdinteractiveauthentication no
+  - authenticationmethods publickey
