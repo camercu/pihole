@@ -73,10 +73,12 @@
           -e @keyfile.yml.
         quiet: true
 
+    # --reset: settings a failed earlier attempt saved, such as advertised
+    # tags, would otherwise ride along with this one.
     - name: Log in to the tailnet
       ansible.builtin.command:
         argv: "{{ [
-          'tailscale', 'up', '--timeout=60s', '--auth-key=' ~ tailscale_auth_key,
+          'tailscale', 'up', '--reset', '--timeout=60s', '--auth-key=' ~ tailscale_auth_key,
           '--accept-dns=false', '--accept-routes=false',
           '--hostname=' ~ pihole_hostname]
           + (['--login-server=' ~ tailscale_login_server] if tailscale_login_server else [])

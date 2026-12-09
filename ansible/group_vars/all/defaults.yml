@@ -72,8 +72,9 @@ maintenance_journal_max_use: 100M
 # a tailnet and, with tailscale_serve_dns, answers DNS from it. Leave
 # tailscale_login_server empty for Tailscale's own service, or set a Headscale
 # URL. Only the first join needs tailscale_auth_key, a one-time key; pass it
-# for that run (-e @keyfile.yml) rather than keeping it. A tagged key on
-# Headscale also needs tailscale_tags.
+# for that run (-e @keyfile.yml) rather than keeping it. tailscale_tags
+# advertises tags the login may claim; leave it empty when the key itself is
+# tagged, since Headscale refuses a tagged key that also advertises them.
 tailscale_enabled: false
 tailscale_login_server: ""
 tailscale_auth_key: ""

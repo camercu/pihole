@@ -46,4 +46,5 @@ authorized_ssh_keys: []
 # Tailscale (see README "Tailscale"): join a tailnet and answer DNS there.
 # tailscale_enabled: true
 # tailscale_login_server: https://headscale.example.com  # omit for Tailscale's own
+# Tags to advertise. Leave unset with a tagged key: Headscale refuses both.
 # tailscale_tags: ["tag:dns"]
