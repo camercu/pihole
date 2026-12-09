@@ -2,8 +2,11 @@
 // Debian's defaults name origin=Debian, which no Raspbian source carries, so
 // on 32-bit Pi OS unattended-upgrades patched nothing. Apt appends these to
 // that list. Raspbian has no separate security suite: fixes land in the main
-// archive, so the whole archive is allowed. Verify fails on any source left out.
+// archive, so the whole archive is allowed. 64-bit Pi OS uses Debian's own
+// archive, whose defaults leave out stable-updates (point-release fixes).
+// Verify fails on any source left out.
 Unattended-Upgrade::Origins-Pattern {
         "origin=Raspbian,codename=${distro_codename},label=Raspbian";
         "origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation";
+        "origin=Debian,codename=${distro_codename}-updates,label=Debian";
 };
