@@ -30,6 +30,7 @@ verify_listeners:
   - tcp/5335/unbound # loopback only
   - udp/5335/unbound
   - udp/5353/avahi-daemon
+  - udp/546/NetworkManager # DHCPv6 client, on networks that offer IPv6
 verify_listeners_extra: []
 # Sockets on a random port: avahi's reply sockets and tailscaled's peer API.
 verify_listeners_ignored: ['udp/\d+/avahi-daemon$', 'tcp/\d+/tailscaled$']
