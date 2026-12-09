@@ -422,6 +422,12 @@ the LAN and the tailnet. The tailnet's own access rules decide which devices
 may query. Point the tailnet's DNS (the admin console, or Headscale's
 `dns.nameservers`) at the box's tailnet address.
 
+With `tailscale_allow_ssh: true`, ufw also admits SSH on `tailscale0`, so
+you can administer the box from anywhere through the hardened sshd. Prefer it
+to Tailscale SSH (`tailscale up --ssh`): that answers port 22 inside
+tailscaled, before ufw and sshd, so neither the hardening nor `verify.yml`
+covers it, and its check mode stalls unattended runs on a browser prompt.
+
 `verify.yml` then also checks the box is on its tailnet, expects tailscaled's
 port (`tailscale_port`), and repeats the DNS smoke checks at the tailnet
 address.

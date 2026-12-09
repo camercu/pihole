@@ -97,6 +97,18 @@
   loop: [tcp, udp]
   when: tailscale_serve_dns
 
+# For admins away from the LAN: SSH over the tailnet still goes through sshd,
+# so its hardening and verify's checks apply. Tailscale SSH would bypass both.
+- name: Allow SSH from the tailnet
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: tailscale0
+    port: "22"
+    proto: tcp
+    comment: SSH (tailnet)
+  when: tailscale_allow_ssh
+
 # LOCAL answers only hosts on a directly attached subnet, and tailnet peers
 # never are. ALL answers every source; ufw then decides who reaches port 53.
 - name: Read FTL's listening mode

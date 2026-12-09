@@ -48,3 +48,5 @@ authorized_ssh_keys: []
 # tailscale_login_server: https://headscale.example.com  # omit for Tailscale's own
 # Tags to advertise. Leave unset with a tagged key: Headscale refuses both.
 # tailscale_tags: ["tag:dns"]
+# SSH from the tailnet through sshd (key-only once authorized_ssh_keys is set).
+# tailscale_allow_ssh: true

@@ -231,6 +231,25 @@
     quiet: true
   when: tailscale_enabled
 
+# Tailscale SSH answers port 22 inside tailscaled, before ufw and sshd, so
+# none of the SSH hardening above would hold for it.
+- name: Read Tailscale's settings
+  ansible.builtin.command:
+    argv: [tailscale, debug, prefs]
+  register: verify_tailscale_prefs
+  changed_when: false
+  when: tailscale_enabled
+
+- name: Check Tailscale SSH is off
+  ansible.builtin.assert:
+    that: not ((verify_tailscale_prefs.stdout | from_json).RunSSH | default(false))
+    fail_msg: >-
+      Tailscale SSH is on, bypassing ufw and sshd's hardening. Run
+      `sudo tailscale set --ssh=false`; for SSH over the tailnet, set
+      tailscale_allow_ssh.
+    quiet: true
+  when: tailscale_enabled
+
 # The same DNS checks, asked at the box's tailnet address.
 - name: Run the smoke checks over the tailnet
   ansible.builtin.command:

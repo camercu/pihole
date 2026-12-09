@@ -80,5 +80,8 @@ tailscale_login_server: ""
 tailscale_auth_key: ""
 tailscale_tags: []
 tailscale_serve_dns: true
+# Admit SSH from the tailnet too, through sshd and its hardening. Prefer this
+# to Tailscale SSH (tailscale up --ssh), which bypasses both.
+tailscale_allow_ssh: false
 # tailscaled's WireGuard port, the package default; `verify` expects it.
 tailscale_port: 41641
